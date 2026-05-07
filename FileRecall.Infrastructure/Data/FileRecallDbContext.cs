@@ -1,0 +1,45 @@
+﻿using FileRecall.Core.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace FileRecall.Infrastructure.Data;
+
+/// <summary>
+/// EF Core database context for FileRecall.
+/// Stores indexed file metadata and later AI-generated metadata.
+/// </summary>
+public class FileRecallDbContext : DbContext
+{
+    public FileRecallDbContext(DbContextOptions<FileRecallDbContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<IndexedFile> IndexedFiles => Set<IndexedFile>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<IndexedFile>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.FileName)
+                .IsRequired()
+                .HasMaxLength(255);
+
+            entity.Property(x => x.FullPath)
+                .IsRequired();
+
+            entity.Property(x => x.DirectoryPath)
+                .IsRequired();
+
+            entity.Property(x => x.Extension)
+                .HasMaxLength(50);
+
+            entity.HasIndex(x => x.FullPath)
+                .IsUnique();
+
+            entity.HasIndex(x => x.FileName);
+            entity.HasIndex(x => x.Extension);
+        });
+    }
+}

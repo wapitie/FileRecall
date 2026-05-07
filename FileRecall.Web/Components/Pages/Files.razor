@@ -1,0 +1,121 @@
+﻿@page "/files"
+@rendermode InteractiveServer
+@using FileRecall.Core.Entities
+@using FileRecall.Core.Services
+@using FileRecall.Infrastructure.Data
+@using Microsoft.EntityFrameworkCore
+
+@inject IFileIndexService FileIndexService
+@inject FileRecallDbContext DbContext
+
+<h1>FileRecall</h1>
+
+<p>Scan your FileRecall inbox and view indexed files.</p>
+
+<button @onclick="ScanFilesAsync" disabled="@_isScanning">
+    @(_isScanning ? "Scanning..." : "Scan Inbox")
+</button>
+
+@if (!string.IsNullOrWhiteSpace(_message))
+{
+    <p>@_message</p>
+}
+
+<div style="margin-top: 1rem;">
+    <input placeholder="Search files..."
+           @bind="_searchText"
+           @bind:event="oninput" />
+</div>
+
+<table style="width: 100%; margin-top: 1rem;">
+    <thead>
+        <tr>
+            <th align="left">File name</th>
+            <th align="left">Extension</th>
+            <th align="right">Size</th>
+            <th align="left">Modified</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var file in FilteredFiles)
+        {
+            <tr>
+                <td>@file.FileName</td>
+                <td>@file.Extension</td>
+                <td align="right">@FormatSize(file.SizeBytes)</td>
+                <td>@file.ModifiedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<IndexedFile> _files = [];
+    private string _searchText = string.Empty;
+    private string _message = string.Empty;
+    private bool _isScanning;
+
+    private IEnumerable<IndexedFile> FilteredFiles =>
+        string.IsNullOrWhiteSpace(_searchText)
+            ? _files
+            : _files.Where(file =>
+                file.FileName.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                file.Extension.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                file.FullPath.Contains(_searchText, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadFilesAsync();
+    }
+
+    private async Task ScanFilesAsync()
+    {
+        try
+        {
+            _isScanning = true;
+            _message = "Scanning inbox...";
+
+            var changedCount = await FileIndexService.IndexInboxAsync();
+
+            await LoadFilesAsync();
+
+            _message = $"Scan complete. {changedCount} files indexed or updated.";
+        }
+        catch (Exception ex)
+        {
+            _message = $"Scan failed: {ex.Message}";
+        }
+        finally
+        {
+            _isScanning = false;
+        }
+    }
+
+
+    private async Task LoadFilesAsync()
+    {
+        _files = await DbContext.IndexedFiles
+            .OrderByDescending(x => x.ModifiedAt)
+            .ToListAsync();
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        if (bytes < 1024)
+        {
+            return $"{bytes} B";
+        }
+
+        if (bytes < 1024 * 1024)
+        {
+            return $"{bytes / 1024.0:F1} KB";
+        }
+
+        if (bytes < 1024 * 1024 * 1024)
+        {
+            return $"{bytes / 1024.0 / 1024.0:F1} MB";
+        }
+
+        return $"{bytes / 1024.0 / 1024.0 / 1024.0:F1} GB";
+    }
+}
