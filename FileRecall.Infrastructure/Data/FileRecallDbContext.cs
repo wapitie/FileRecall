@@ -16,6 +16,8 @@ public class FileRecallDbContext : DbContext
 
     public DbSet<IndexedFile> IndexedFiles => Set<IndexedFile>();
 
+    public DbSet<ScanHistory> ScanHistories => Set<ScanHistory>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<IndexedFile>(entity =>
@@ -46,6 +48,20 @@ public class FileRecallDbContext : DbContext
 
             entity.HasIndex(x => x.FileName);
             entity.HasIndex(x => x.Extension);
+        });
+
+        modelBuilder.Entity<ScanHistory>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.ScannedPath)
+                .IsRequired();
+
+            entity.Property(x => x.ErrorMessage)
+                .HasMaxLength(2000);
+
+            entity.HasIndex(x => x.StartedAt);
+            entity.HasIndex(x => x.Succeeded);
         });
     }
 }

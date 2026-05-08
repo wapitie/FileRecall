@@ -30,6 +30,24 @@
         <strong>Visible files</strong>
         <div style="font-size: 1.5rem;">@FilteredFiles.Count()</div>
     </div>
+    <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 8px; min-width: 220px;">
+        <strong>Last scan</strong>
+
+        @if (_lastScan is null)
+        {
+            <div>No scans yet</div>
+        }
+        else
+        {
+            <div>@_lastScan.FinishedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+            <small>
+                @(_lastScan.Succeeded ? "Success" : "Failed")
+                -
+                @_lastScan.FilesFound found,
+                @_lastScan.FilesChanged changed
+            </small>
+        }
+    </div>
 </div>
 
 <button @onclick="ScanFilesAsync" disabled="@_isScanning">
@@ -40,7 +58,26 @@
 {
     <p style="margin-top: 1rem;">@_message</p>
 }
+@if (_lastScan is not null)
+{
+    <details style="margin-top: 1rem; margin-bottom: 1rem;">
+        <summary>Last scan details</summary>
 
+        <div style="margin-top: 0.5rem;">
+            <p><strong>Path:</strong> @_lastScan.ScannedPath</p>
+            <p><strong>Started:</strong> @_lastScan.StartedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</p>
+            <p><strong>Finished:</strong> @_lastScan.FinishedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</p>
+            <p><strong>Status:</strong> @(_lastScan.Succeeded ? "Success" : "Failed")</p>
+            <p><strong>Files found:</strong> @_lastScan.FilesFound</p>
+            <p><strong>Files changed:</strong> @_lastScan.FilesChanged</p>
+
+            @if (!string.IsNullOrWhiteSpace(_lastScan.ErrorMessage))
+            {
+                <p><strong>Error:</strong> @_lastScan.ErrorMessage</p>
+            }
+        </div>
+    </details>
+}
 <div style="display: flex; gap: 1rem; margin-top: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
     <input placeholder="Search files..."
            @bind="_searchText"
@@ -111,6 +148,7 @@ else
     private string _selectedCategory = string.Empty;
     private string _selectedExtension = string.Empty;
     private string _message = string.Empty;
+    private ScanHistory? _lastScan;
     private bool _isScanning;
 
     private IEnumerable<string> Categories =>
@@ -159,6 +197,14 @@ else
     protected override async Task OnInitializedAsync()
     {
         await LoadFilesAsync();
+        await LoadLastScanAsync();
+    }
+
+    private async Task LoadLastScanAsync()
+    {
+        _lastScan = await DbContext.ScanHistories
+            .OrderByDescending(x => x.StartedAt)
+            .FirstOrDefaultAsync();
     }
 
     private async Task ScanFilesAsync()
@@ -169,11 +215,14 @@ else
             _message = "Scanning inbox...";
             StateHasChanged();
 
-            var changedCount = await FileIndexService.IndexInboxAsync();
+            var scan = await FileIndexService.IndexInboxAsync();
 
             await LoadFilesAsync();
+            await LoadLastScanAsync();
 
-            _message = $"Scan complete. {changedCount} files indexed or updated. Total files in database: {_files.Count}.";
+            _message = scan.Succeeded
+                ? $"Scan complete. {scan.FilesFound} files found, {scan.FilesChanged} files changed. Total files in database: {_files.Count}."
+                : $"Scan failed: {scan.ErrorMessage}";
         }
         catch (Exception ex)
         {

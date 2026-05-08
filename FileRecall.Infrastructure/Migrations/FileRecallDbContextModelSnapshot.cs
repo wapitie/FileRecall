@@ -71,6 +71,44 @@ namespace FileRecall.Infrastructure.Migrations
 
                     b.ToTable("IndexedFiles");
                 });
+
+            modelBuilder.Entity("FileRecall.Core.Entities.ScanHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("FilesChanged")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("FilesFound")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("FinishedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ScannedPath")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartedAt");
+
+                    b.HasIndex("Succeeded");
+
+                    b.ToTable("ScanHistories");
+                });
 #pragma warning restore 612, 618
         }
     }

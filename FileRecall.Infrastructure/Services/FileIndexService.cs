@@ -1,4 +1,5 @@
-﻿using FileRecall.Core.Services;
+﻿using FileRecall.Core.Entities;
+using FileRecall.Core.Services;
 using FileRecall.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -8,6 +9,7 @@ namespace FileRecall.Infrastructure.Services;
 /// <summary>
 /// Coordinates folder scanning and database updates.
 /// Existing files are updated. New files are inserted.
+/// Each scan is stored in ScanHistory.
 /// </summary>
 public class FileIndexService : IFileIndexService
 {
@@ -25,48 +27,92 @@ public class FileIndexService : IFileIndexService
         _configuration = configuration;
     }
 
-    public async Task<int> IndexInboxAsync(CancellationToken cancellationToken = default)
+    public async Task<ScanHistory> IndexInboxAsync(CancellationToken cancellationToken = default)
     {
+        var startedAt = DateTime.UtcNow;
         var inboxPath = _configuration["FileRecall:InboxPath"];
 
-        if (string.IsNullOrWhiteSpace(inboxPath))
+        var scanHistory = new ScanHistory
         {
-            throw new InvalidOperationException("FileRecall:InboxPath is not configured.");
-        }
+            StartedAt = startedAt,
+            ScannedPath = inboxPath ?? string.Empty,
+            Succeeded = false
+        };
 
-        var scannedFiles = await _fileScannerService.ScanFolderAsync(inboxPath, cancellationToken);
-
-        var existingFiles = await _dbContext.IndexedFiles
-            .ToDictionaryAsync(x => x.FullPath, cancellationToken);
-
-        var changedCount = 0;
-
-        foreach (var scannedFile in scannedFiles)
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (existingFiles.TryGetValue(scannedFile.FullPath, out var existingFile))
+            if (string.IsNullOrWhiteSpace(inboxPath))
             {
-                existingFile.FileName = scannedFile.FileName;
-                existingFile.DirectoryPath = scannedFile.DirectoryPath;
-                existingFile.Extension = scannedFile.Extension;
-                existingFile.Category = scannedFile.Category;
-                existingFile.SizeBytes = scannedFile.SizeBytes;
-                existingFile.CreatedAt = scannedFile.CreatedAt;
-                existingFile.ModifiedAt = scannedFile.ModifiedAt;
-                existingFile.IndexedAt = DateTime.UtcNow;
+                throw new InvalidOperationException("FileRecall:InboxPath is not configured.");
+            }
 
-                changedCount++;
-            }
-            else
+            var scannedFiles = await _fileScannerService.ScanFolderAsync(inboxPath, cancellationToken);
+
+            var existingFiles = await _dbContext.IndexedFiles
+                .ToDictionaryAsync(x => x.FullPath, cancellationToken);
+
+            var changedCount = 0;
+
+            foreach (var scannedFile in scannedFiles)
             {
-                _dbContext.IndexedFiles.Add(scannedFile);
-                changedCount++;
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (existingFiles.TryGetValue(scannedFile.FullPath, out var existingFile))
+                {
+                    var hasChanges =
+                        existingFile.FileName != scannedFile.FileName ||
+                        existingFile.DirectoryPath != scannedFile.DirectoryPath ||
+                        existingFile.Extension != scannedFile.Extension ||
+                        existingFile.Category != scannedFile.Category ||
+                        existingFile.SizeBytes != scannedFile.SizeBytes ||
+                        existingFile.CreatedAt != scannedFile.CreatedAt ||
+                        existingFile.ModifiedAt != scannedFile.ModifiedAt;
+
+                    if (!hasChanges)
+                    {
+                        continue;
+                    }
+
+                    existingFile.FileName = scannedFile.FileName;
+                    existingFile.DirectoryPath = scannedFile.DirectoryPath;
+                    existingFile.Extension = scannedFile.Extension;
+                    existingFile.Category = scannedFile.Category;
+                    existingFile.SizeBytes = scannedFile.SizeBytes;
+                    existingFile.CreatedAt = scannedFile.CreatedAt;
+                    existingFile.ModifiedAt = scannedFile.ModifiedAt;
+                    existingFile.IndexedAt = DateTime.UtcNow;
+
+                    changedCount++;
+                }
+                else
+                {
+                    _dbContext.IndexedFiles.Add(scannedFile);
+                    changedCount++;
+                }
             }
+
+            scanHistory.FinishedAt = DateTime.UtcNow;
+            scanHistory.FilesFound = scannedFiles.Count;
+            scanHistory.FilesChanged = changedCount;
+            scanHistory.Succeeded = true;
+
+            _dbContext.ScanHistories.Add(scanHistory);
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            return scanHistory;
         }
+        catch (Exception ex)
+        {
+            scanHistory.FinishedAt = DateTime.UtcNow;
+            scanHistory.ErrorMessage = ex.Message;
+            scanHistory.Succeeded = false;
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+            _dbContext.ScanHistories.Add(scanHistory);
 
-        return changedCount;
+            await _dbContext.SaveChangesAsync(CancellationToken.None);
+
+            return scanHistory;
+        }
     }
 }

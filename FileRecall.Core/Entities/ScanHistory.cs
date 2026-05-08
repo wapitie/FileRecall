@@ -1,18 +1,24 @@
-﻿//public class ScanHistory
-//{
-//    public Guid Id { get; set; } = Guid.NewGuid();
+﻿namespace FileRecall.Core.Entities;
 
-//    public DateTime StartedAt { get; set; }
+/// <summary>
+/// Represents a single folder scan performed by FileRecall.
+/// Used to track scan results, errors, and basic indexing history.
+/// </summary>
+public class ScanHistory
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
 
-//    public DateTime FinishedAt { get; set; }
+    public DateTime StartedAt { get; set; }
 
-//    public int FilesFound { get; set; }
+    public DateTime FinishedAt { get; set; }
 
-//    public int FilesChanged { get; set; }
+    public string ScannedPath { get; set; } = string.Empty;
 
-//    public string ScannedPath { get; set; } = string.Empty;
+    public int FilesFound { get; set; }
 
-//    public bool Succeeded { get; set; }
+    public int FilesChanged { get; set; }
 
-//    public string? ErrorMessage { get; set; }
-//}
+    public bool Succeeded { get; set; }
+
+    public string? ErrorMessage { get; set; }
+}
