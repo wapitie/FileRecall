@@ -1,4 +1,5 @@
 ﻿using FileRecall.Core.Entities;
+using System.Security.Cryptography;
 using FileRecall.Core.Services;
 
 namespace FileRecall.Infrastructure.Services;
@@ -41,6 +42,7 @@ public class FileScannerService : IFileScannerService
                     SizeBytes = info.Length,
                     CreatedAt = info.CreationTimeUtc,
                     ModifiedAt = info.LastWriteTimeUtc,
+                    Sha256Hash = CalculateSha256Hash(info.FullName),
                     IndexedAt = DateTime.UtcNow
                 };
             })
@@ -73,5 +75,16 @@ public class FileScannerService : IFileScannerService
 
             _ => "Other"
         };
+    }
+    /// <summary>
+    /// Calculates the SHA-256 hash of a file.
+    /// Used for reliable duplicate detection.
+    /// </summary>
+    private static string CalculateSha256Hash(string filePath)
+    {
+        using var stream = File.OpenRead(filePath);
+        var hashBytes = SHA256.HashData(stream);
+
+        return Convert.ToHexString(hashBytes).ToLowerInvariant();
     }
 }

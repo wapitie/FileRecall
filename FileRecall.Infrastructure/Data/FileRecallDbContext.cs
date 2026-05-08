@@ -45,6 +45,11 @@ public class FileRecallDbContext : DbContext
 
             entity.HasIndex(x => x.Category);
 
+            entity.Property(x => x.Sha256Hash)
+            .HasMaxLength(64);
+
+            entity.HasIndex(x => x.Sha256Hash);
+
             entity.HasIndex(x => x.FullPath)
                 .IsUnique();
 

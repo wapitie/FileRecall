@@ -55,6 +55,10 @@ namespace FileRecall.Infrastructure.Migrations
                     b.Property<DateTime>("ModifiedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Sha256Hash")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<long>("SizeBytes")
                         .HasColumnType("INTEGER");
 
@@ -68,6 +72,8 @@ namespace FileRecall.Infrastructure.Migrations
 
                     b.HasIndex("FullPath")
                         .IsUnique();
+
+                    b.HasIndex("Sha256Hash");
 
                     b.ToTable("IndexedFiles");
                 });

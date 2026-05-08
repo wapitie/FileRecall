@@ -20,6 +20,8 @@ public class IndexedFile
 
     public long SizeBytes { get; set; }
 
+    public string? Sha256Hash { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime ModifiedAt { get; set; }

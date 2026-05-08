@@ -60,13 +60,14 @@ public class FileIndexService : IFileIndexService
                 if (existingFiles.TryGetValue(scannedFile.FullPath, out var existingFile))
                 {
                     var hasChanges =
-                        existingFile.FileName != scannedFile.FileName ||
-                        existingFile.DirectoryPath != scannedFile.DirectoryPath ||
-                        existingFile.Extension != scannedFile.Extension ||
-                        existingFile.Category != scannedFile.Category ||
-                        existingFile.SizeBytes != scannedFile.SizeBytes ||
-                        existingFile.CreatedAt != scannedFile.CreatedAt ||
-                        existingFile.ModifiedAt != scannedFile.ModifiedAt;
+                   existingFile.FileName != scannedFile.FileName ||
+                   existingFile.DirectoryPath != scannedFile.DirectoryPath ||
+                   existingFile.Extension != scannedFile.Extension ||
+                   existingFile.Category != scannedFile.Category ||
+                   existingFile.Sha256Hash != scannedFile.Sha256Hash ||
+                   existingFile.SizeBytes != scannedFile.SizeBytes ||
+                   existingFile.CreatedAt != scannedFile.CreatedAt ||
+                   existingFile.ModifiedAt != scannedFile.ModifiedAt;
 
                     if (!hasChanges)
                     {
@@ -77,6 +78,7 @@ public class FileIndexService : IFileIndexService
                     existingFile.DirectoryPath = scannedFile.DirectoryPath;
                     existingFile.Extension = scannedFile.Extension;
                     existingFile.Category = scannedFile.Category;
+                    existingFile.Sha256Hash = scannedFile.Sha256Hash;
                     existingFile.SizeBytes = scannedFile.SizeBytes;
                     existingFile.CreatedAt = scannedFile.CreatedAt;
                     existingFile.ModifiedAt = scannedFile.ModifiedAt;

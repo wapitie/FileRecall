@@ -139,6 +139,11 @@
 
             <strong>Indexed</strong>
             <span>@_selectedFile.IndexedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</span>
+
+            <strong>SHA-256</strong>
+            <span style="word-break: break-all;">
+                @(string.IsNullOrWhiteSpace(_selectedFile.Sha256Hash) ? "Not calculated" : _selectedFile.Sha256Hash)
+            </span>
         </div>
 
         <div style="margin-top: 1rem; display: flex; gap: 0.5rem; align-items: center;">
@@ -234,7 +239,9 @@ else
                     file.FileName.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
                     file.Extension.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
                     file.Category.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
-                    file.FullPath.Contains(_searchText, StringComparison.OrdinalIgnoreCase));
+                    file.FullPath.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                    (!string.IsNullOrWhiteSpace(file.Sha256Hash) &&
+                    file.Sha256Hash.Contains(_searchText, StringComparison.OrdinalIgnoreCase)));
             }
 
             if (!string.IsNullOrWhiteSpace(_selectedCategory))

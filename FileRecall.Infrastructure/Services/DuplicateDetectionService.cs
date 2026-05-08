@@ -25,11 +25,8 @@ public class DuplicateDetectionService : IDuplicateDetectionService
             .ToListAsync(cancellationToken);
 
         var duplicateGroups = files
-            .GroupBy(file => new
-            {
-                FileName = file.FileName.ToLowerInvariant(),
-                file.SizeBytes
-            })
+            .Where(file => !string.IsNullOrWhiteSpace(file.Sha256Hash))
+            .GroupBy(file => file.Sha256Hash)
             .Where(group => group.Count() > 1)
             .ToList();
 
@@ -65,7 +62,7 @@ public class DuplicateDetectionService : IDuplicateDetectionService
                     ActionType = "DuplicateCandidate",
                     CurrentPath = duplicateCandidate.FullPath,
                     SuggestedPath = suggestedOriginal.FullPath,
-                    Reason = $"Possible duplicate of '{suggestedOriginal.FullPath}' because both files have the same name and size.",
+                    Reason = $"Likely duplicate of '{suggestedOriginal.FullPath}' because both files have the same SHA-256 content hash.",
                     Status = "Pending",
                     CreatedAt = DateTime.UtcNow
                 };
