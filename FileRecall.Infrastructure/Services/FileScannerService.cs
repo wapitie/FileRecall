@@ -26,14 +26,18 @@ public class FileScannerService : IFileScannerService
             .EnumerateFiles(folderPath, "*", SearchOption.AllDirectories)
             .Select(path =>
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 var info = new FileInfo(path);
+                var extension = info.Extension.ToLowerInvariant();
 
                 return new IndexedFile
                 {
                     FileName = info.Name,
                     FullPath = info.FullName,
                     DirectoryPath = info.DirectoryName ?? string.Empty,
-                    Extension = info.Extension,
+                    Extension = extension,
+                    Category = DetermineCategory(extension),
                     SizeBytes = info.Length,
                     CreatedAt = info.CreationTimeUtc,
                     ModifiedAt = info.LastWriteTimeUtc,
@@ -44,5 +48,30 @@ public class FileScannerService : IFileScannerService
             .AsReadOnly();
 
         return Task.FromResult<IReadOnlyList<IndexedFile>>(files);
+    }
+
+    /// <summary>
+    /// Determines a broad file category based on the file extension.
+    /// </summary>
+    private static string DetermineCategory(string extension)
+    {
+        return extension switch
+        {
+            ".pdf" or ".doc" or ".docx" or ".txt" or ".rtf" or ".odt" => "Documents",
+            ".xls" or ".xlsx" or ".csv" => "Spreadsheets",
+            ".ppt" or ".pptx" => "Presentations",
+
+            ".jpg" or ".jpeg" or ".png" or ".webp" or ".gif" or ".bmp" or ".svg" => "Images",
+            ".mp4" or ".mov" or ".avi" or ".mkv" or ".webm" => "Videos",
+            ".mp3" or ".wav" or ".flac" or ".aac" or ".ogg" => "Audio",
+
+            ".cs" or ".razor" or ".js" or ".ts" or ".html" or ".css" or ".php" or ".py" or ".json" or ".xml" or ".sql" => "Code",
+
+            ".zip" or ".rar" or ".7z" or ".tar" or ".gz" => "Archives",
+
+            ".exe" or ".msi" => "Installers",
+
+            _ => "Other"
+        };
     }
 }

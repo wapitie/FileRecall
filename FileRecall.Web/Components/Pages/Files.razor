@@ -1,5 +1,6 @@
 ﻿@page "/files"
 @rendermode InteractiveServer
+
 @using FileRecall.Core.Entities
 @using FileRecall.Core.Services
 @using FileRecall.Infrastructure.Data
@@ -8,9 +9,28 @@
 @inject IFileIndexService FileIndexService
 @inject FileRecallDbContext DbContext
 
+<PageTitle>Files - FileRecall</PageTitle>
+
 <h1>FileRecall</h1>
 
-<p>Scan your FileRecall inbox and view indexed files.</p>
+<p>Scan your configured inbox folder and view indexed files.</p>
+
+<div style="display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
+    <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 8px; min-width: 160px;">
+        <strong>Total files</strong>
+        <div style="font-size: 1.5rem;">@_files.Count</div>
+    </div>
+
+    <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 8px; min-width: 160px;">
+        <strong>Total size</strong>
+        <div style="font-size: 1.5rem;">@FormatSize(_files.Sum(x => x.SizeBytes))</div>
+    </div>
+
+    <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 8px; min-width: 160px;">
+        <strong>Visible files</strong>
+        <div style="font-size: 1.5rem;">@FilteredFiles.Count()</div>
+    </div>
+</div>
 
 <button @onclick="ScanFilesAsync" disabled="@_isScanning">
     @(_isScanning ? "Scanning..." : "Scan Inbox")
@@ -18,50 +38,123 @@
 
 @if (!string.IsNullOrWhiteSpace(_message))
 {
-    <p>@_message</p>
+    <p style="margin-top: 1rem;">@_message</p>
 }
 
-<div style="margin-top: 1rem;">
+<div style="display: flex; gap: 1rem; margin-top: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
     <input placeholder="Search files..."
            @bind="_searchText"
-           @bind:event="oninput" />
+           @bind:event="oninput"
+           style="padding: 0.5rem; min-width: 280px;" />
+
+    <select @bind="_selectedCategory" style="padding: 0.5rem;">
+        <option value="">All categories</option>
+
+        @foreach (var category in Categories)
+        {
+            <option value="@category">@category</option>
+        }
+    </select>
+
+    <select @bind="_selectedExtension" style="padding: 0.5rem;">
+        <option value="">All extensions</option>
+
+        @foreach (var extension in Extensions)
+        {
+            <option value="@extension">@extension</option>
+        }
+    </select>
 </div>
 
-<table style="width: 100%; margin-top: 1rem;">
-    <thead>
-        <tr>
-            <th align="left">File name</th>
-            <th align="left">Extension</th>
-            <th align="right">Size</th>
-            <th align="left">Modified</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var file in FilteredFiles)
-        {
-            <tr>
-                <td>@file.FileName</td>
-                <td>@file.Extension</td>
-                <td align="right">@FormatSize(file.SizeBytes)</td>
-                <td>@file.ModifiedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+@if (_files.Count == 0)
+{
+    <p>No files indexed yet. Add files to your inbox folder and click <strong>Scan Inbox</strong>.</p>
+}
+else if (!FilteredFiles.Any())
+{
+    <p>No files match the current filters.</p>
+}
+else
+{
+    <table style="width: 100%; margin-top: 1rem; border-collapse: collapse;">
+        <thead>
+            <tr style="border-bottom: 1px solid #ddd;">
+                <th align="left" style="padding: 0.5rem;">File name</th>
+                <th align="left" style="padding: 0.5rem;">Category</th>
+                <th align="left" style="padding: 0.5rem;">Extension</th>
+                <th align="right" style="padding: 0.5rem;">Size</th>
+                <th align="left" style="padding: 0.5rem;">Modified</th>
+                <th align="left" style="padding: 0.5rem;">Path</th>
             </tr>
-        }
-    </tbody>
-</table>
+        </thead>
+        <tbody>
+            @foreach (var file in FilteredFiles)
+            {
+                <tr style="border-bottom: 1px solid #eee;">
+                    <td style="padding: 0.5rem;">@file.FileName</td>
+                    <td style="padding: 0.5rem;">@file.Category</td>
+                    <td style="padding: 0.5rem;">@file.Extension</td>
+                    <td align="right" style="padding: 0.5rem;">@FormatSize(file.SizeBytes)</td>
+                    <td style="padding: 0.5rem;">@file.ModifiedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                    <td style="padding: 0.5rem; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="@file.FullPath">
+                        @file.FullPath
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
 
 @code {
     private List<IndexedFile> _files = [];
     private string _searchText = string.Empty;
+    private string _selectedCategory = string.Empty;
+    private string _selectedExtension = string.Empty;
     private string _message = string.Empty;
     private bool _isScanning;
 
-    private IEnumerable<IndexedFile> FilteredFiles =>
-        string.IsNullOrWhiteSpace(_searchText)
-            ? _files
-            : _files.Where(file =>
-                file.FileName.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
-                file.Extension.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
-                file.FullPath.Contains(_searchText, StringComparison.OrdinalIgnoreCase));
+    private IEnumerable<string> Categories =>
+        _files
+            .Select(x => x.Category)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct()
+            .OrderBy(x => x);
+
+    private IEnumerable<string> Extensions =>
+        _files
+            .Select(x => x.Extension)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct()
+            .OrderBy(x => x);
+
+    private IEnumerable<IndexedFile> FilteredFiles
+    {
+        get
+        {
+            var query = _files.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(_searchText))
+            {
+                query = query.Where(file =>
+                    file.FileName.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                    file.Extension.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                    file.Category.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                    file.FullPath.Contains(_searchText, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (!string.IsNullOrWhiteSpace(_selectedCategory))
+            {
+                query = query.Where(file => file.Category == _selectedCategory);
+            }
+
+            if (!string.IsNullOrWhiteSpace(_selectedExtension))
+            {
+                query = query.Where(file => file.Extension == _selectedExtension);
+            }
+
+            return query;
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -74,23 +167,23 @@
         {
             _isScanning = true;
             _message = "Scanning inbox...";
+            StateHasChanged();
 
             var changedCount = await FileIndexService.IndexInboxAsync();
 
             await LoadFilesAsync();
 
-            _message = $"Scan complete. {changedCount} files indexed or updated.";
+            _message = $"Scan complete. {changedCount} files indexed or updated. Total files in database: {_files.Count}.";
         }
         catch (Exception ex)
         {
-            _message = $"Scan failed: {ex.Message}";
+            _message = $"Scan failed: {ex.GetType().Name}: {ex.Message}";
         }
         finally
         {
             _isScanning = false;
         }
     }
-
 
     private async Task LoadFilesAsync()
     {

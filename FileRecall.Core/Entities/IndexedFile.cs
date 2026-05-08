@@ -16,6 +16,8 @@ public class IndexedFile
 
     public string Extension { get; set; } = string.Empty;
 
+    public string Category { get; set; } = "Other";
+
     public long SizeBytes { get; set; }
 
     public DateTime CreatedAt { get; set; }

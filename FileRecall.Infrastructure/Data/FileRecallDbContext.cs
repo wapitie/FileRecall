@@ -35,6 +35,12 @@ public class FileRecallDbContext : DbContext
             entity.Property(x => x.Extension)
                 .HasMaxLength(50);
 
+            entity.Property(x => x.Category)
+            .IsRequired()
+            .HasMaxLength(100);
+
+            entity.HasIndex(x => x.Category);
+
             entity.HasIndex(x => x.FullPath)
                 .IsUnique();
 
