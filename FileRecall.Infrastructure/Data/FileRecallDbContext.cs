@@ -18,6 +18,8 @@ public class FileRecallDbContext : DbContext
 
     public DbSet<ScanHistory> ScanHistories => Set<ScanHistory>();
 
+    public DbSet<SuggestedAction> SuggestedActions => Set<SuggestedAction>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<IndexedFile>(entity =>
@@ -62,6 +64,37 @@ public class FileRecallDbContext : DbContext
 
             entity.HasIndex(x => x.StartedAt);
             entity.HasIndex(x => x.Succeeded);
+        });
+
+        modelBuilder.Entity<SuggestedAction>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.ActionType)
+                .IsRequired()
+                .HasMaxLength(100);
+
+            entity.Property(x => x.CurrentPath)
+                .IsRequired();
+
+            entity.Property(x => x.SuggestedPath);
+
+            entity.Property(x => x.Reason)
+                .IsRequired()
+                .HasMaxLength(1000);
+
+            entity.Property(x => x.Status)
+                .IsRequired()
+                .HasMaxLength(50);
+
+            entity.HasOne(x => x.IndexedFile)
+                .WithMany()
+                .HasForeignKey(x => x.IndexedFileId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(x => x.ActionType);
+            entity.HasIndex(x => x.Status);
+            entity.HasIndex(x => x.IndexedFileId);
         });
     }
 }

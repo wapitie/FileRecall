@@ -16,6 +16,7 @@ builder.Services.AddDbContext<FileRecallDbContext>(options =>
 });
 builder.Services.AddScoped<IFileScannerService, FileScannerService>();
 builder.Services.AddScoped<IFileIndexService, FileIndexService>();
+builder.Services.AddScoped<IDuplicateDetectionService, DuplicateDetectionService>();
 
 var app = builder.Build();
 

@@ -109,6 +109,65 @@ namespace FileRecall.Infrastructure.Migrations
 
                     b.ToTable("ScanHistories");
                 });
+
+            modelBuilder.Entity("FileRecall.Core.Entities.SuggestedAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ActionType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CurrentPath")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("IndexedFileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SuggestedPath")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActionType");
+
+                    b.HasIndex("IndexedFileId");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("SuggestedActions");
+                });
+
+            modelBuilder.Entity("FileRecall.Core.Entities.SuggestedAction", b =>
+                {
+                    b.HasOne("FileRecall.Core.Entities.IndexedFile", "IndexedFile")
+                        .WithMany()
+                        .HasForeignKey("IndexedFileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("IndexedFile");
+                });
 #pragma warning restore 612, 618
         }
     }
