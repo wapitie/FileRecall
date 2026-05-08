@@ -5,9 +5,11 @@
 @using FileRecall.Core.Services
 @using FileRecall.Infrastructure.Data
 @using Microsoft.EntityFrameworkCore
+@using Microsoft.JSInterop
 
 @inject IFileIndexService FileIndexService
 @inject FileRecallDbContext DbContext
+@inject IJSRuntime JsRuntime
 
 <PageTitle>Files - FileRecall</PageTitle>
 
@@ -102,7 +104,59 @@
         }
     </select>
 </div>
+@if (_selectedFile is not null)
+{
+    <section style="margin-top: 1rem; margin-bottom: 1rem; padding: 1rem; border: 1px solid #ccc; border-radius: 8px;">
+        <div style="display: flex; justify-content: space-between; gap: 1rem; align-items: start;">
+            <div>
+                <h2 style="margin-top: 0;">@_selectedFile.FileName</h2>
+                <p style="margin-bottom: 0;">
+                    <strong>Category:</strong> @_selectedFile.Category
+                    |
+                    <strong>Extension:</strong> @_selectedFile.Extension
+                    |
+                    <strong>Size:</strong> @FormatSize(_selectedFile.SizeBytes)
+                </p>
+            </div>
 
+            <button @onclick="CloseDetails">Close</button>
+        </div>
+
+        <hr />
+
+        <div style="display: grid; grid-template-columns: 160px 1fr; gap: 0.5rem 1rem;">
+            <strong>Full path</strong>
+            <span style="word-break: break-all;">@_selectedFile.FullPath</span>
+
+            <strong>Directory</strong>
+            <span style="word-break: break-all;">@_selectedFile.DirectoryPath</span>
+
+            <strong>Created</strong>
+            <span>@_selectedFile.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</span>
+
+            <strong>Modified</strong>
+            <span>@_selectedFile.ModifiedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</span>
+
+            <strong>Indexed</strong>
+            <span>@_selectedFile.IndexedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</span>
+        </div>
+
+        <div style="margin-top: 1rem; display: flex; gap: 0.5rem; align-items: center;">
+            <button @onclick="() => CopyPathAsync(_selectedFile.FullPath)">
+                Copy full path
+            </button>
+
+            <button @onclick="() => CopyPathAsync(_selectedFile.DirectoryPath)">
+                Copy folder path
+            </button>
+
+            @if (!string.IsNullOrWhiteSpace(_copyMessage))
+            {
+                <span>@_copyMessage</span>
+            }
+        </div>
+    </section>
+}
 @if (_files.Count == 0)
 {
     <p>No files indexed yet. Add files to your inbox folder and click <strong>Scan Inbox</strong>.</p>
@@ -127,7 +181,8 @@ else
         <tbody>
             @foreach (var file in FilteredFiles)
             {
-                <tr style="border-bottom: 1px solid #eee;">
+                <tr style="@GetRowStyle(file)"
+                    @onclick="() => SelectFile(file)">
                     <td style="padding: 0.5rem;">@file.FileName</td>
                     <td style="padding: 0.5rem;">@file.Category</td>
                     <td style="padding: 0.5rem;">@file.Extension</td>
@@ -149,6 +204,8 @@ else
     private string _selectedExtension = string.Empty;
     private string _message = string.Empty;
     private ScanHistory? _lastScan;
+    private IndexedFile? _selectedFile;
+    private string _copyMessage = string.Empty;
     private bool _isScanning;
 
     private IEnumerable<string> Categories =>
@@ -192,6 +249,38 @@ else
 
             return query;
         }
+    }
+    private void SelectFile(IndexedFile file)
+    {
+        _selectedFile = file;
+        _copyMessage = string.Empty;
+    }
+
+    private void CloseDetails()
+    {
+        _selectedFile = null;
+        _copyMessage = string.Empty;
+    }
+
+    private async Task CopyPathAsync(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        await JsRuntime.InvokeVoidAsync("navigator.clipboard.writeText", path);
+
+        _copyMessage = "Path copied to clipboard.";
+    }
+
+    private string GetRowStyle(IndexedFile file)
+    {
+        var isSelected = _selectedFile?.Id == file.Id;
+
+        return isSelected
+            ? "border-bottom: 1px solid #eee; cursor: pointer; background-color: #f3f4f6;"
+            : "border-bottom: 1px solid #eee; cursor: pointer;";
     }
 
     protected override async Task OnInitializedAsync()
