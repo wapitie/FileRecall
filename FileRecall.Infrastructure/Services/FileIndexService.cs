@@ -92,6 +92,19 @@ public class FileIndexService : IFileIndexService
                     changedCount++;
                 }
             }
+            var scannedPaths = scannedFiles
+                .Select(x => x.FullPath)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var staleFiles = await _dbContext.IndexedFiles
+                .Where(x => !scannedPaths.Contains(x.FullPath))
+                .ToListAsync(cancellationToken);
+
+            if (staleFiles.Count > 0)
+            {
+                _dbContext.IndexedFiles.RemoveRange(staleFiles);
+                changedCount += staleFiles.Count;
+            }
 
             scanHistory.FinishedAt = DateTime.UtcNow;
             scanHistory.FilesFound = scannedFiles.Count;
