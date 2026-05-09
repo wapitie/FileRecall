@@ -10,4 +10,6 @@ public static class SuggestionStatuses
     public const string Reviewed = "Reviewed";
 
     public const string Ignored = "Ignored";
+
+    public const string Outdated = "Outdated";
 }

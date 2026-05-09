@@ -48,8 +48,30 @@ public class SuggestionService : ISuggestionService
             return;
         }
 
+        if (suggestion.IndexedFileId is null)
+        {
+            return;
+        }
+
         suggestion.Status = SuggestionStatuses.Pending;
         suggestion.ResolvedAt = null;
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task MarkOutdatedSuggestionsAsync(CancellationToken cancellationToken = default)
+    {
+        var pendingSuggestionsWithoutFile = await _dbContext.SuggestedActions
+            .Where(x =>
+                x.Status == SuggestionStatuses.Pending &&
+                x.IndexedFileId == null)
+            .ToListAsync(cancellationToken);
+
+        foreach (var suggestion in pendingSuggestionsWithoutFile)
+        {
+            suggestion.Status = SuggestionStatuses.Outdated;
+            suggestion.ResolvedAt = DateTime.UtcNow;
+        }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
     }

@@ -9,7 +9,7 @@ public class SuggestedAction
 {
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    public Guid IndexedFileId { get; set; }
+    public Guid? IndexedFileId { get; set; }
 
     public IndexedFile? IndexedFile { get; set; }
 

@@ -40,6 +40,11 @@
     </div>
 
     <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 8px; min-width: 160px;">
+        <strong>Outdated</strong>
+        <div style="font-size: 1.5rem;">@_suggestions.Count(x => x.Status == SuggestionStatuses.Outdated)</div>
+    </div>
+
+    <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 8px; min-width: 160px;">
         <strong>Total</strong>
         <div style="font-size: 1.5rem;">@_suggestions.Count</div>
     </div>
@@ -51,6 +56,7 @@
         <option value="@SuggestionStatuses.Pending">Pending</option>
         <option value="@SuggestionStatuses.Reviewed">Reviewed</option>
         <option value="@SuggestionStatuses.Ignored">Ignored</option>
+        <option value="@SuggestionStatuses.Outdated">Outdated</option>
     </select>
 
     <input placeholder="Search suggestions..."
@@ -96,7 +102,14 @@ else
                     </td>
 
                     <td style="padding: 0.5rem; max-width: 320px; word-break: break-all;">
-                        <strong>@suggestion.IndexedFile?.FileName</strong>
+                        @if (suggestion.IndexedFile is not null)
+                        {
+                            <strong>@suggestion.IndexedFile.FileName</strong>
+                        }
+                        else
+                        {
+                            <strong>File no longer indexed</strong>
+                        }
                         <br />
                         <small>@suggestion.CurrentPath</small>
                     </td>
@@ -127,6 +140,10 @@ else
                                     style="margin-left: 0.5rem;">
                                 Ignore
                             </button>
+                        }
+                        else if (suggestion.Status == SuggestionStatuses.Outdated)
+                        {
+                            <span>Outdated</span>
                         }
                         else
                         {

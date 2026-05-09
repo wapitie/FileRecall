@@ -95,7 +95,7 @@ public class FileRecallDbContext : DbContext
             entity.HasOne(x => x.IndexedFile)
                 .WithMany()
                 .HasForeignKey(x => x.IndexedFileId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasIndex(x => x.ActionType);
             entity.HasIndex(x => x.Status);

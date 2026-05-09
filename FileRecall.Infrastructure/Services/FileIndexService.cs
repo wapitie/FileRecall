@@ -3,6 +3,7 @@ using FileRecall.Core.Services;
 using FileRecall.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using FileRecall.Core.Constants;
 
 namespace FileRecall.Infrastructure.Services;
 
@@ -104,6 +105,17 @@ public class FileIndexService : IFileIndexService
             {
                 _dbContext.IndexedFiles.RemoveRange(staleFiles);
                 changedCount += staleFiles.Count;
+            }
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            var outdatedSuggestions = await _dbContext.SuggestedActions
+                .Where(x => x.Status == SuggestionStatuses.Pending && x.IndexedFileId == null)
+                .ToListAsync(cancellationToken);
+
+            foreach (var suggestion in outdatedSuggestions)
+            {
+                suggestion.Status = SuggestionStatuses.Outdated;
+                suggestion.ResolvedAt = DateTime.UtcNow;
             }
 
             scanHistory.FinishedAt = DateTime.UtcNow;

@@ -47,7 +47,8 @@ public class DuplicateDetectionService : IDuplicateDetectionService
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var alreadyExists = await _dbContext.SuggestedActions.AnyAsync(action =>
-                    action.IndexedFileId == duplicateCandidate.Id &&
+                    action.IndexedFileId.HasValue &&
+                    action.IndexedFileId.Value == duplicateCandidate.Id &&
                     action.ActionType == SuggestionActionTypes.DuplicateCandidate &&
                     action.Status == SuggestionStatuses.Pending,
                     cancellationToken);

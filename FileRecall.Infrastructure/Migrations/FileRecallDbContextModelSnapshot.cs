@@ -134,7 +134,7 @@ namespace FileRecall.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("IndexedFileId")
+                    b.Property<Guid?>("IndexedFileId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Reason")
@@ -169,8 +169,7 @@ namespace FileRecall.Infrastructure.Migrations
                     b.HasOne("FileRecall.Core.Entities.IndexedFile", "IndexedFile")
                         .WithMany()
                         .HasForeignKey("IndexedFileId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("IndexedFile");
                 });
