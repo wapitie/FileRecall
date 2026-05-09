@@ -2,6 +2,7 @@
 using FileRecall.Core.Services;
 using FileRecall.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using FileRecall.Core.Constants;
 
 namespace FileRecall.Infrastructure.Services;
 
@@ -47,8 +48,8 @@ public class DuplicateDetectionService : IDuplicateDetectionService
 
                 var alreadyExists = await _dbContext.SuggestedActions.AnyAsync(action =>
                     action.IndexedFileId == duplicateCandidate.Id &&
-                    action.ActionType == "DuplicateCandidate" &&
-                    action.Status == "Pending",
+                    action.ActionType == SuggestionActionTypes.DuplicateCandidate &&
+                    action.Status == SuggestionStatuses.Pending,
                     cancellationToken);
 
                 if (alreadyExists)
@@ -59,11 +60,11 @@ public class DuplicateDetectionService : IDuplicateDetectionService
                 var suggestion = new SuggestedAction
                 {
                     IndexedFileId = duplicateCandidate.Id,
-                    ActionType = "DuplicateCandidate",
+                    ActionType = SuggestionActionTypes.DuplicateCandidate,
                     CurrentPath = duplicateCandidate.FullPath,
                     SuggestedPath = suggestedOriginal.FullPath,
                     Reason = $"Likely duplicate of '{suggestedOriginal.FullPath}' because both files have the same SHA-256 content hash.",
-                    Status = "Pending",
+                    Status = SuggestionStatuses.Pending,
                     CreatedAt = DateTime.UtcNow
                 };
 

@@ -1,13 +1,12 @@
 ﻿@page "/suggestions"
 @rendermode InteractiveServer
 
+@using FileRecall.Core.Constants
 @using FileRecall.Core.Entities
 @using FileRecall.Core.Services
-@using FileRecall.Infrastructure.Data
-@using Microsoft.EntityFrameworkCore
 
 @inject IDuplicateDetectionService DuplicateDetectionService
-@inject FileRecallDbContext DbContext
+@inject ISuggestionService SuggestionService
 
 <PageTitle>Suggestions - FileRecall</PageTitle>
 
@@ -27,12 +26,17 @@
 <div style="display: flex; gap: 1rem; margin-top: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
     <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 8px; min-width: 160px;">
         <strong>Pending</strong>
-        <div style="font-size: 1.5rem;">@_suggestions.Count(x => x.Status == "Pending")</div>
+        <div style="font-size: 1.5rem;">@_suggestions.Count(x => x.Status == SuggestionStatuses.Pending)</div>
+    </div>
+
+    <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 8px; min-width: 160px;">
+        <strong>Reviewed</strong>
+        <div style="font-size: 1.5rem;">@_suggestions.Count(x => x.Status == SuggestionStatuses.Reviewed)</div>
     </div>
 
     <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 8px; min-width: 160px;">
         <strong>Ignored</strong>
-        <div style="font-size: 1.5rem;">@_suggestions.Count(x => x.Status == "Ignored")</div>
+        <div style="font-size: 1.5rem;">@_suggestions.Count(x => x.Status == SuggestionStatuses.Ignored)</div>
     </div>
 
     <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 8px; min-width: 160px;">
@@ -41,9 +45,27 @@
     </div>
 </div>
 
+<div style="display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
+    <select @bind="_selectedStatus" style="padding: 0.5rem;">
+        <option value="">All statuses</option>
+        <option value="@SuggestionStatuses.Pending">Pending</option>
+        <option value="@SuggestionStatuses.Reviewed">Reviewed</option>
+        <option value="@SuggestionStatuses.Ignored">Ignored</option>
+    </select>
+
+    <input placeholder="Search suggestions..."
+           @bind="_searchText"
+           @bind:event="oninput"
+           style="padding: 0.5rem; min-width: 280px;" />
+</div>
+
 @if (_suggestions.Count == 0)
 {
     <p>No suggestions yet. Click <strong>Check for duplicates</strong> after scanning files.</p>
+}
+else if (!FilteredSuggestions.Any())
+{
+    <p>No suggestions match the current filters.</p>
 }
 else
 {
@@ -53,34 +75,64 @@ else
                 <th align="left" style="padding: 0.5rem;">Type</th>
                 <th align="left" style="padding: 0.5rem;">Status</th>
                 <th align="left" style="padding: 0.5rem;">File</th>
+                <th align="left" style="padding: 0.5rem;">Possible original</th>
                 <th align="left" style="padding: 0.5rem;">Reason</th>
-                <th align="left" style="padding: 0.5rem;">Action</th>
+                <th align="left" style="padding: 0.5rem;">Actions</th>
             </tr>
         </thead>
         <tbody>
-            @foreach (var suggestion in _suggestions)
+            @foreach (var suggestion in FilteredSuggestions)
             {
                 <tr style="border-bottom: 1px solid #eee;">
                     <td style="padding: 0.5rem;">@suggestion.ActionType</td>
-                    <td style="padding: 0.5rem;">@suggestion.Status</td>
-                    <td style="padding: 0.5rem; max-width: 360px; word-break: break-all;">
+
+                    <td style="padding: 0.5rem;">
+                        <strong>@suggestion.Status</strong>
+                        @if (suggestion.ResolvedAt is not null)
+                        {
+                            <br />
+                            <small>@suggestion.ResolvedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small>
+                        }
+                    </td>
+
+                    <td style="padding: 0.5rem; max-width: 320px; word-break: break-all;">
                         <strong>@suggestion.IndexedFile?.FileName</strong>
                         <br />
                         <small>@suggestion.CurrentPath</small>
                     </td>
-                    <td style="padding: 0.5rem; max-width: 520px;">
+
+                    <td style="padding: 0.5rem; max-width: 320px; word-break: break-all;">
+                        @if (!string.IsNullOrWhiteSpace(suggestion.SuggestedPath))
+                        {
+                            <small>@suggestion.SuggestedPath</small>
+                        }
+                        else
+                        {
+                            <small>No path suggested</small>
+                        }
+                    </td>
+
+                    <td style="padding: 0.5rem; max-width: 420px;">
                         @suggestion.Reason
                     </td>
+
                     <td style="padding: 0.5rem;">
-                        @if (suggestion.Status == "Pending")
+                        @if (suggestion.Status == SuggestionStatuses.Pending)
                         {
-                            <button @onclick="() => IgnoreSuggestionAsync(suggestion.Id)">
+                            <button @onclick="() => MarkReviewedAsync(suggestion.Id)">
+                                Mark reviewed
+                            </button>
+
+                            <button @onclick="() => IgnoreSuggestionAsync(suggestion.Id)"
+                                    style="margin-left: 0.5rem;">
                                 Ignore
                             </button>
                         }
                         else
                         {
-                            <span>Resolved</span>
+                            <button @onclick="() => ResetSuggestionAsync(suggestion.Id)">
+                                Reset
+                            </button>
                         }
                     </td>
                 </tr>
@@ -92,7 +144,37 @@ else
 @code {
     private List<SuggestedAction> _suggestions = [];
     private string _message = string.Empty;
+    private string _selectedStatus = string.Empty;
+    private string _searchText = string.Empty;
     private bool _isGenerating;
+
+    private IEnumerable<SuggestedAction> FilteredSuggestions
+    {
+        get
+        {
+            var query = _suggestions.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(_selectedStatus))
+            {
+                query = query.Where(x => x.Status == _selectedStatus);
+            }
+
+            if (!string.IsNullOrWhiteSpace(_searchText))
+            {
+                query = query.Where(x =>
+                    x.ActionType.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                    x.Status.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                    x.CurrentPath.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                    (x.SuggestedPath is not null &&
+                     x.SuggestedPath.Contains(_searchText, StringComparison.OrdinalIgnoreCase)) ||
+                    x.Reason.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                    (x.IndexedFile is not null &&
+                     x.IndexedFile.FileName.Contains(_searchText, StringComparison.OrdinalIgnoreCase)));
+            }
+
+            return query;
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -127,28 +209,30 @@ else
 
     private async Task LoadSuggestionsAsync()
     {
-        _suggestions = await DbContext.SuggestedActions
-            .Include(x => x.IndexedFile)
-            .OrderByDescending(x => x.CreatedAt)
-            .ToListAsync();
+        _suggestions = (await SuggestionService.GetSuggestionsAsync()).ToList();
+    }
+
+    private async Task MarkReviewedAsync(Guid suggestionId)
+    {
+        await SuggestionService.MarkAsReviewedAsync(suggestionId);
+        await LoadSuggestionsAsync();
+
+        _message = "Suggestion marked as reviewed.";
     }
 
     private async Task IgnoreSuggestionAsync(Guid suggestionId)
     {
-        var suggestion = await DbContext.SuggestedActions
-            .FirstOrDefaultAsync(x => x.Id == suggestionId);
-
-        if (suggestion is null)
-        {
-            return;
-        }
-
-        suggestion.Status = "Ignored";
-        suggestion.ResolvedAt = DateTime.UtcNow;
-
-        await DbContext.SaveChangesAsync();
+        await SuggestionService.IgnoreAsync(suggestionId);
         await LoadSuggestionsAsync();
 
         _message = "Suggestion ignored.";
+    }
+
+    private async Task ResetSuggestionAsync(Guid suggestionId)
+    {
+        await SuggestionService.ResetToPendingAsync(suggestionId);
+        await LoadSuggestionsAsync();
+
+        _message = "Suggestion reset to pending.";
     }
 }
