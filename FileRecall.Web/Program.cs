@@ -18,6 +18,7 @@ builder.Services.AddScoped<IFileScannerService, FileScannerService>();
 builder.Services.AddScoped<IFileIndexService, FileIndexService>();
 builder.Services.AddScoped<IDuplicateDetectionService, DuplicateDetectionService>();
 builder.Services.AddScoped<ISuggestionService, SuggestionService>();
+builder.Services.AddScoped<IDashboardService, DashboardService>();
 
 var app = builder.Build();
 

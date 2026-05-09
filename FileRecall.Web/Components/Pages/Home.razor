@@ -1,7 +1,148 @@
 ﻿@page "/"
 
-<PageTitle>Home</PageTitle>
+@using FileRecall.Core.Services
 
-<h1>Hello, world!</h1>
+@inject IDashboardService DashboardService
 
-Welcome to your new app.
+<PageTitle>Dashboard - FileRecall</PageTitle>
+
+<h1>FileRecall</h1>
+
+<p>Your local-first file indexing and organization assistant.</p>
+
+@if (_summary is null)
+{
+    <p>Loading dashboard...</p>
+}
+else
+{
+    <div style="display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem;">
+        <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 8px; min-width: 180px;">
+            <strong>Total files</strong>
+            <div style="font-size: 1.8rem;">@_summary.TotalFiles</div>
+        </div>
+
+        <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 8px; min-width: 180px;">
+            <strong>Total size</strong>
+            <div style="font-size: 1.8rem;">@FormatSize(_summary.TotalSizeBytes)</div>
+        </div>
+
+        <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 8px; min-width: 180px;">
+            <strong>Pending suggestions</strong>
+            <div style="font-size: 1.8rem;">@_summary.PendingSuggestions</div>
+        </div>
+
+        <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 8px; min-width: 220px;">
+            <strong>Last scan</strong>
+
+            @if (_summary.LastScanFinishedAt is null)
+            {
+                <div>No scans yet</div>
+            }
+            else
+            {
+                <div style="font-size: 1.1rem;">
+                    @_summary.LastScanFinishedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                </div>
+
+                <small>
+                    @(_summary.LastScanSucceeded == true ? "Success" : "Failed")
+                    -
+                    @_summary.LastScanFilesFound files found,
+                    @_summary.LastScanFilesChanged changed
+                </small>
+            }
+        </div>
+    </div>
+
+    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.5rem;">
+        <a href="/files" style="padding: 0.75rem 1rem; border: 1px solid #ccc; border-radius: 8px; text-decoration: none;">
+            View files
+        </a>
+
+        <a href="/suggestions" style="padding: 0.75rem 1rem; border: 1px solid #ccc; border-radius: 8px; text-decoration: none;">
+            Review suggestions
+        </a>
+    </div>
+
+    <section style="margin-bottom: 1.5rem;">
+        <h2>Suggestion status</h2>
+
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+            <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 8px; min-width: 140px;">
+                <strong>Reviewed</strong>
+                <div style="font-size: 1.5rem;">@_summary.ReviewedSuggestions</div>
+            </div>
+
+            <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 8px; min-width: 140px;">
+                <strong>Ignored</strong>
+                <div style="font-size: 1.5rem;">@_summary.IgnoredSuggestions</div>
+            </div>
+
+            <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 8px; min-width: 140px;">
+                <strong>Outdated</strong>
+                <div style="font-size: 1.5rem;">@_summary.OutdatedSuggestions</div>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <h2>Categories</h2>
+
+        @if (_summary.Categories.Count == 0)
+        {
+            <p>No indexed files yet.</p>
+        }
+        else
+        {
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="border-bottom: 1px solid #ddd;">
+                        <th align="left" style="padding: 0.5rem;">Category</th>
+                        <th align="right" style="padding: 0.5rem;">Files</th>
+                        <th align="right" style="padding: 0.5rem;">Size</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var category in _summary.Categories)
+                    {
+                        <tr style="border-bottom: 1px solid #eee;">
+                            <td style="padding: 0.5rem;">@category.Category</td>
+                            <td align="right" style="padding: 0.5rem;">@category.FileCount</td>
+                            <td align="right" style="padding: 0.5rem;">@FormatSize(category.SizeBytes)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+}
+
+@code {
+    private DashboardSummary? _summary;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _summary = await DashboardService.GetSummaryAsync();
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        if (bytes < 1024)
+        {
+            return $"{bytes} B";
+        }
+
+        if (bytes < 1024 * 1024)
+        {
+            return $"{bytes / 1024.0:F1} KB";
+        }
+
+        if (bytes < 1024 * 1024 * 1024)
+        {
+            return $"{bytes / 1024.0 / 1024.0:F1} MB";
+        }
+
+        return $"{bytes / 1024.0 / 1024.0 / 1024.0:F1} GB";
+    }
+}
