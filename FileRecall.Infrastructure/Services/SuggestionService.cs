@@ -94,4 +94,55 @@ public class SuggestionService : ISuggestionService
 
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<int> DeleteOutdatedAsync(CancellationToken cancellationToken = default)
+    {
+        return await DeleteByStatusAsync(SuggestionStatuses.Outdated, cancellationToken);
+    }
+
+    public async Task<int> DeleteIgnoredAsync(CancellationToken cancellationToken = default)
+    {
+        return await DeleteByStatusAsync(SuggestionStatuses.Ignored, cancellationToken);
+    }
+
+    public async Task<int> DeleteResolvedAsync(CancellationToken cancellationToken = default)
+    {
+        var resolvedSuggestions = await _dbContext.SuggestedActions
+            .Where(x =>
+                x.Status == SuggestionStatuses.Reviewed ||
+                x.Status == SuggestionStatuses.Ignored ||
+                x.Status == SuggestionStatuses.Outdated)
+            .ToListAsync(cancellationToken);
+
+        if (resolvedSuggestions.Count == 0)
+        {
+            return 0;
+        }
+
+        _dbContext.SuggestedActions.RemoveRange(resolvedSuggestions);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return resolvedSuggestions.Count;
+    }
+
+    private async Task<int> DeleteByStatusAsync(
+        string status,
+        CancellationToken cancellationToken)
+    {
+        var suggestions = await _dbContext.SuggestedActions
+            .Where(x => x.Status == status)
+            .ToListAsync(cancellationToken);
+
+        if (suggestions.Count == 0)
+        {
+            return 0;
+        }
+
+        _dbContext.SuggestedActions.RemoveRange(suggestions);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return suggestions.Count;
+    }
 }

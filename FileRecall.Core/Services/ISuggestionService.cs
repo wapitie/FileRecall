@@ -16,4 +16,10 @@ public interface ISuggestionService
     Task ResetToPendingAsync(Guid suggestionId, CancellationToken cancellationToken = default);
 
     Task MarkOutdatedSuggestionsAsync(CancellationToken cancellationToken = default);
+
+    Task<int> DeleteOutdatedAsync(CancellationToken cancellationToken = default);
+
+    Task<int> DeleteIgnoredAsync(CancellationToken cancellationToken = default);
+
+    Task<int> DeleteResolvedAsync(CancellationToken cancellationToken = default);
 }
